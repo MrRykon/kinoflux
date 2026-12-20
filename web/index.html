@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const s = localStorage.getItem("color-scheme");
+      document.querySelector('meta[name="color-scheme"]').content =
+        s === "light" || s === "dark" ? s : "light dark";
+    } catch (_) {}
+  </script>
+  <title>Kinoflux — Cinema, Anime &amp; Live TV Studio</title>
+  <meta name="description" content="Open-source desktop and web studio for discovering, streaming, and downloading movies, TV shows, anime, and live IPTV.">
+  <link rel="icon" type="image/png" href="/static/assets/kinoflux-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <!-- Branded App Launch Loading Screen -->
+  <div id="splash-screen" class="splash-screen" role="status" aria-live="polite" aria-label="Starting Kinoflux">
+    <div class="splash-inner">
+      <div class="splash-emblem" aria-hidden="true">
+        <span class="splash-wave splash-wave-1"></span>
+        <span class="splash-wave splash-wave-2"></span>
+        <img src="/static/assets/kinoflux-icon.png" alt="" width="96" height="96" class="splash-icon">
+      </div>
+      <div class="splash-brand">
+        <div class="splash-wordmark">Kinoflux</div>
+        <p class="splash-tagline">Cinema, Anime &amp; Live TV Studio</p>
+      </div>
+      <div class="splash-progress-track" aria-hidden="true">
+        <div id="splash-progress-fill" class="splash-progress-fill"></div>
+      </div>
+      <ul class="splash-checklist" id="splash-checklist" aria-label="Startup checks">
+        <li data-step="engine" data-state="active">
+          <span class="splash-step-dot" aria-hidden="true"></span>
+          <span>Starting local Kinoflux engine</span>
+        </li>
+        <li data-step="ffmpeg" data-state="pending">
+          <span class="splash-step-dot" aria-hidden="true"></span>
+          <span>Verifying FFmpeg &amp; yt-dlp extractors</span>
+        </li>
+        <li data-step="iptv" data-state="pending">
+          <span class="splash-step-dot" aria-hidden="true"></span>
+          <span>Indexing Live TV &amp; iptv-org directory</span>
+        </li>
+        <li data-step="bridges" data-state="pending">
+          <span class="splash-step-dot" aria-hidden="true"></span>
+          <span>Probing external CLI &amp; player bridges</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- App Shell -->
+  <div class="studio-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-top">
+        <a href="#discover" class="brand" id="brand-link" aria-label="Kinoflux home">
+          <img src="/static/assets/kinoflux-icon.png" alt="" width="34" height="34" class="brand-icon">
+          <div class="brand-copy">
+            <span class="brand-wordmark">Kinoflux</span>
+            <span class="brand-sub">Studio v0.1</span>
+          </div>
+        </a>
+
+        <nav class="side-nav" aria-label="Studio workspaces">
+          <button type="button" class="side-nav-item is-active" data-view="discover" id="nav-discover">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="2" width="20" height="20" rx="3"/>
+              <path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 7h5M17 17h5"/>
+            </svg>
+            <span>Discover</span>
+          </button>
+
+          <button type="button" class="side-nav-item" data-view="livetv" id="nav-livetv">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="7" width="20" height="14" rx="2"/>
+              <path d="M17 2l-5 5-5-5"/>
+            </svg>
+            <span>Live TV</span>
+            <span class="nav-pill signal-pill">ON AIR</span>
+          </button>
+
+          <button type="button" class="side-nav-item" data-view="downloader" id="nav-downloader">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12m0 0l-4-4m4 4l4-4"/>
+              <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+            </svg>
+            <span>Downloader</span>
+            <span class="nav-count" id="queue-count" hidden>0</span>
+          </button>
+
+          <button type="button" class="side-nav-item" data-view="library" id="nav-library">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            </svg>
+            <span>Library</span>
+            <span class="nav-count" id="library-count" hidden>0</span>
+          </button>
+
+          <button type="button" class="side-nav-item" data-view="engines" id="nav-engines">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="2"/>
+              <rect x="9" y="9" width="6" height="6"/>
+              <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+            </svg>
+            <span>Engines &amp; Addons</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="engine-status" id="engine-status" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="engine-status-text">Initializing…</span>
+        </div>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm sidebar-settings-btn"
+          id="open-settings-btn"
+          command="show-modal"
+          commandfor="settings-dialog"
+          title="Settings (Ctrl/Cmd + ,)"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span>Settings</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="workspace">
+      <!-- Universal Top Command & URL Bar -->
+      <header class="topbar">
+        <form id="global-search-form" class="command-bar" role="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="command-icon" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <path d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input
+            type="search"
+            id="global-search-input"
+            class="command-input"
+            placeholder="Search movies, TV shows, anime — or paste any .m3u8 / .mpd / video URL…"
+            autocomplete="off"
+          >
+          <kbd class="command-kbd">⌘K</kbd>
+          <button type="submit" class="btn btn-primary btn-sm" id="global-search-btn">Go</button>
+        </form>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="open-wizard-btn" title="Open Setup Wizard">
+            Setup Guide
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content" id="main-content">
+        <!-- VIEW 1: DISCOVER -->
+        <section id="view-discover" class="view is-active" aria-label="Discover Movies, TV Shows, and Anime">
+          <div class="section-head">
+            <div>
+              <h1 class="page-title">Discover</h1>
+              <p class="page-subtitle">Browse open cinema, trending TV series, and anime — click any title to inspect, watch, or download.</p>
+            </div>
+            <div class="tablist" role="tablist" aria-label="Media category" id="discover-tabs">
+              <button type="button" role="tab" class="tab-btn" data-kind="all" aria-selected="true" id="tab-all">All</button>
+              <button type="button" role="tab" class="tab-btn" data-kind="movie" aria-selected="false" id="tab-movie">Movies</button>
+              <button type="button" role="tab" class="tab-btn" data-kind="tv" aria-selected="false" id="tab-tv">TV Shows</button>
+              <button type="button" role="tab" class="tab-btn" data-kind="anime" aria-selected="false" id="tab-anime">Anime</button>
+            </div>
+          </div>
+
+          <div id="discover-status" class="inline-banner" hidden></div>
+
+          <div id="discover-grid" class="poster-grid" aria-live="polite"></div>
+        </section>
+
+        <!-- VIEW 2: LIVE TV (IPTV STUDIO) -->
+        <section id="view-livetv" class="view" hidden aria-label="Live TV and IPTV Studio">
+          <div class="livetv-layout">
+            <div class="player-column">
+              <div class="cinema-stage" id="cinema-stage">
+                <video id="live-video" playsinline controls></video>
+                <div class="stage-overlay-top" id="stage-overlay-top">
+                  <span class="badge-on-air" id="live-badge">ON AIR</span>
+                  <span class="stage-channel-name" id="active-channel-name">Select a channel to tune in</span>
+                  <span class="mono-chip" id="active-channel-quality">HLS</span>
+                </div>
+                <div class="stage-placeholder" id="stage-placeholder">
+                  <img src="/static/assets/kinoflux-icon.png" alt="" width="64" height="64">
+                  <p>Pick any live broadcast channel from the guide to start streaming or record directly to your Library.</p>
+                </div>
+              </div>
+
+              <div class="live-controls-bar">
+                <div class="live-meta">
+                  <div class="live-title" id="live-detail-title">Live TV Broadcast Deck</div>
+                  <div class="live-sub" id="live-detail-sub">Powered by iptv-org &amp; custom M3U playlists · CORS-safe local HLS relay</div>
+                </div>
+                <div class="live-btn-group">
+                  <button type="button" class="btn btn-ghost btn-sm" id="live-fav-btn" disabled title="Toggle favorite">
+                    ★ Favorite
+                  </button>
+                  <button type="button" class="btn btn-signal btn-sm" id="live-dvr-btn" disabled>
+                    ● Record DVR
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="live-mpv-btn" disabled title="Launch in mpv">
+                    Open in mpv
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="live-vlc-btn" disabled title="Launch in VLC">
+                    VLC
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="live-pip-btn" disabled title="Picture-in-Picture">
+                    PiP
+                  </button>
+                </div>
+              </div>
+
+              <div class="playlist-strip" id="playlist-strip">
+                <div class="strip-label">Sources</div>
+                <div class="playlist-chips" id="playlist-chips"></div>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  command="show-modal"
+                  commandfor="m3u-dialog"
+                  id="open-m3u-btn"
+                >
+                  + Add M3U
+                </button>
+              </div>
+            </div>
+
+            <aside class="guide-drawer" aria-label="Channel guide">
+              <div class="guide-head">
+                <div class="guide-title-row">
+                  <h2>Channel Guide</h2>
+                  <span class="mono-chip" id="channel-total-chip">0</span>
+                </div>
+                <div class="guide-search-row">
+                  <input type="search" id="iptv-search" class="field-input" placeholder="Search channels, countries…">
+                  <button type="button" class="btn btn-ghost btn-sm" id="iptv-refresh-btn" title="Sync latest iptv-org directory">
+                    Sync
+                  </button>
+                </div>
+                <div class="guide-filters">
+                  <select id="iptv-category" class="field-select" aria-label="Filter by category">
+                    <option value="">All Categories</option>
+                    <option value="news">News</option>
+                    <option value="movies">Movies</option>
+                    <option value="animation">Animation</option>
+                    <option value="documentary">Documentary</option>
+                    <option value="science">Science</option>
+                    <option value="sports">Sports</option>
+                    <option value="music">Music</option>
+                    <option value="culture">Culture</option>
+                  </select>
+                  <select id="iptv-country" class="field-select" aria-label="Filter by country">
+                    <option value="">All Countries</option>
+                  </select>
+                  <button type="button" class="btn btn-ghost btn-sm" id="iptv-favs-toggle" aria-pressed="false" title="Show favorites only">
+                    ★ Favs
+                  </button>
+                </div>
+              </div>
+              <div class="channel-list" id="channel-list" aria-live="polite"></div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- VIEW 3: DOWNLOADER & QUEUE -->
+        <section id="view-downloader" class="view" hidden aria-label="Universal Stream Downloader">
+          <div class="section-head">
+            <div>
+              <h1 class="page-title">Universal Downloader</h1>
+              <p class="page-subtitle">Drop single or batch URLs — HLS (<code>.m3u8</code>), DASH (<code>.mpd</code>), MP4, YouTube, Archive.org, and live IPTV streams.</p>
+            </div>
+            <div class="mode-toggle" role="group" aria-label="Input mode">
+              <button type="button" class="chip-toggle is-active" id="mode-single-btn">Single URL</button>
+              <button type="button" class="chip-toggle" id="mode-batch-btn">Batch Paste</button>
+            </div>
+          </div>
+
+          <div class="drop-card">
+            <div id="single-drop-wrap" class="drop-row">
+              <input
+                type="url"
+                id="dl-url-input"
+                class="field-input field-mono"
+                placeholder="https://example.com/movie.m3u8 or YouTube / Archive.org link"
+              >
+              <button type="button" class="btn btn-ghost" id="inspect-btn">Inspect Stream</button>
+              <button type="button" class="btn btn-primary" id="quick-download-btn">Download</button>
+            </div>
+            <div id="batch-drop-wrap" class="batch-wrap" hidden>
+              <textarea
+                id="dl-batch-input"
+                class="field-input field-mono batch-textarea"
+                rows="4"
+                placeholder="Paste one video or stream URL per line…"
+              ></textarea>
+              <div class="batch-actions">
+                <button type="button" class="btn btn-primary" id="batch-queue-btn">Queue All URLs</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stream Inspector Preview Card -->
+          <div id="inspector-card" class="inspector-card" hidden>
+            <div class="inspector-media">
+              <img id="insp-thumb" src="" alt="" hidden>
+              <div class="inspector-meta">
+                <div class="inspector-badges">
+                  <span class="mono-chip" id="insp-source-type">HLS</span>
+                  <span class="mono-chip" id="insp-engine">yt-dlp</span>
+                  <span class="mono-chip" id="insp-duration" hidden></span>
+                </div>
+                <div class="form-grid">
+                  <label class="field-label span-2">
+                    <span>Title</span>
+                    <input type="text" id="insp-title" class="field-input">
+                  </label>
+                  <label class="field-label">
+                    <span>Category</span>
+                    <select id="insp-kind" class="field-select">
+                      <option value="movie">Movie</option>
+                      <option value="tv">TV Show</option>
+                      <option value="anime">Anime</option>
+                      <option value="direct">Video</option>
+                      <option value="live">Live DVR</option>
+                    </select>
+                  </label>
+                  <label class="field-label">
+                    <span>Year</span>
+                    <input type="text" id="insp-year" class="field-input" placeholder="2026">
+                  </label>
+                  <label class="field-label">
+                    <span>Quality</span>
+                    <select id="insp-quality" class="field-select">
+                      <option value="best">Best Available</option>
+                      <option value="2160p">4K (2160p)</option>
+                      <option value="1080p" selected>1080p Full HD</option>
+                      <option value="720p">720p HD</option>
+                      <option value="480p">480p SD</option>
+                      <option value="audio">Audio Only</option>
+                    </select>
+                  </label>
+                  <label class="field-label">
+                    <span>Container</span>
+                    <select id="insp-container" class="field-select">
+                      <option value="mkv" selected>MKV</option>
+                      <option value="mp4">MP4</option>
+                      <option value="webm">WEBM</option>
+                      <option value="mp3">MP3</option>
+                      <option value="flac">FLAC</option>
+                    </select>
+                  </label>
+                  <label class="field-label">
+                    <span>Season (opt.)</span>
+                    <input type="number" id="insp-season" class="field-input" min="1" placeholder="1">
+                  </label>
+                  <label class="field-label">
+                    <span>Episode (opt.)</span>
+                    <input type="number" id="insp-episode" class="field-input" min="1" placeholder="1">
+                  </label>
+                </div>
+                <div id="insp-formats" class="format-list"></div>
+                <div class="inspector-footer">
+                  <label class="checkbox-inline">
+                    <input type="checkbox" id="insp-embed-subs" checked>
+                    <span>Embed subtitles</span>
+                  </label>
+                  <button type="button" class="btn btn-primary" id="start-inspected-download-btn">
+                    Start Download
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="subsection-head">
+            <h2>Active Queue</h2>
+            <span class="mono-chip" id="queue-summary">0 jobs</span>
+          </div>
+          <div id="queue-list" class="queue-list"></div>
+        </section>
+
+        <!-- VIEW 4: LIBRARY & HISTORY -->
+        <section id="view-library" class="view" hidden aria-label="Media Library and History">
+          <div class="section-head">
+            <div>
+              <h1 class="page-title">Library &amp; History</h1>
+              <p class="page-subtitle">Completed movie, TV, anime downloads and Live TV DVR recordings stored locally.</p>
+            </div>
+            <div class="head-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="open-library-folder-btn">Open Folder</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-danger-ghost" id="clear-library-btn">Clear History</button>
+            </div>
+          </div>
+          <div id="library-grid" class="library-grid"></div>
+        </section>
+
+        <!-- VIEW 5: ENGINES & STREMIO ADDONS -->
+        <section id="view-engines" class="view" hidden aria-label="Engines, CLI Bridges, and Stremio Addons">
+          <div class="section-head">
+            <div>
+              <h1 class="page-title">Engines &amp; Ecosystem Bridges</h1>
+              <p class="page-subtitle">Built-in Kinoflux extractors, external CLI bridges, local media players, and Stremio addons.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="refresh-engines-btn">Re-scan System</button>
+          </div>
+
+          <div class="subsection-head"><h2>Core Engines</h2></div>
+          <div id="engines-core-grid" class="engine-grid"></div>
+
+          <div class="subsection-head"><h2>CLI &amp; Ecosystem Bridges</h2></div>
+          <div id="engines-bridge-grid" class="engine-grid"></div>
+
+          <div class="subsection-head"><h2>External Media Players</h2></div>
+          <div id="engines-player-grid" class="engine-grid"></div>
+
+          <div class="subsection-head">
+            <h2>Stremio Addons</h2>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              command="show-modal"
+              commandfor="addon-dialog"
+              id="open-addon-btn"
+            >
+              + Add Manifest
+            </button>
+          </div>
+          <div id="addons-list" class="addons-list"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- NATIVE DIALOG: Media Detail & Stream Inspector -->
+  <dialog id="media-dialog" class="studio-dialog dialog-lg" closedby="any" aria-labelledby="media-dialog-title">
+    <div class="dialog-body media-detail-body">
+      <div class="media-detail-poster">
+        <img id="md-poster" src="" alt="">
+      </div>
+      <div class="media-detail-info">
+        <div class="dialog-top-row">
+          <div class="badge-row">
+            <span class="mono-chip" id="md-kind">MOVIE</span>
+            <span class="mono-chip" id="md-source">Open Cinema</span>
+            <span class="signal-chip" id="md-rating" hidden>★ 8.0</span>
+          </div>
+          <button type="button" class="icon-close" command="close" commandfor="media-dialog" aria-label="Close">×</button>
+        </div>
+        <h1 id="media-dialog-title" class="dialog-heading">Title</h1>
+        <p class="media-meta-line" id="md-meta"></p>
+        <p class="media-overview" id="md-overview"></p>
+        <div class="genre-row" id="md-genres"></div>
+        <div class="media-actions" id="md-actions">
+          <button type="button" class="btn btn-primary" id="md-watch-btn" hidden>Watch Now</button>
+          <button type="button" class="btn btn-signal" id="md-download-btn" hidden>Download Stream</button>
+          <button type="button" class="btn btn-ghost" id="md-trailer-btn" hidden>Send Trailer to Downloader</button>
+          <a class="btn btn-ghost" id="md-external-link" href="#" target="_blank" rel="noopener noreferrer">Open Source</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- NATIVE DIALOG: In-App Cinema Player -->
+  <dialog id="player-dialog" class="studio-dialog dialog-xl" closedby="any" aria-labelledby="player-dialog-title">
+    <div class="dialog-header">
+      <h1 id="player-dialog-title" class="dialog-heading-sm">Now Playing</h1>
+      <button type="button" class="icon-close" id="close-player-btn" command="close" commandfor="player-dialog" aria-label="Close player">×</button>
+    </div>
+    <div class="modal-video-wrap">
+      <video id="modal-video" controls playsinline></video>
+    </div>
+  </dialog>
+
+  <!-- NATIVE DIALOG: Add Custom M3U Playlist -->
+  <dialog id="m3u-dialog" class="studio-dialog" closedby="any" aria-labelledby="m3u-dialog-title">
+    <form id="m3u-form" class="dialog-body">
+      <div class="dialog-header">
+        <h1 id="m3u-dialog-title" class="dialog-heading-sm">Add M3U Playlist</h1>
+        <button type="button" class="icon-close" command="close" commandfor="m3u-dialog" aria-label="Close">×</button>
+      </div>
+      <label class="field-label">
+        <span>Playlist Name</span>
+        <input type="text" id="m3u-name" class="field-input" required placeholder="e.g. Regional News HD">
+      </label>
+      <label class="field-label">
+        <span>Playlist URL (optional if pasting raw M3U)</span>
+        <input type="url" id="m3u-url" class="field-input field-mono" placeholder="https://iptv-org.github.io/iptv/languages/eng.m3u">
+      </label>
+      <label class="field-label">
+        <span>Or Paste Raw M3U Content</span>
+        <textarea id="m3u-raw" class="field-input field-mono" rows="5" placeholder="#EXTM3U&#10;#EXTINF:-1 group-title=&quot;News&quot;,My Channel&#10;https://example.com/live.m3u8"></textarea>
+      </label>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" command="close" commandfor="m3u-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary">Import Playlist</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- NATIVE DIALOG: Add Stremio Addon -->
+  <dialog id="addon-dialog" class="studio-dialog" closedby="any" aria-labelledby="addon-dialog-title">
+    <form id="addon-form" class="dialog-body">
+      <div class="dialog-header">
+        <h1 id="addon-dialog-title" class="dialog-heading-sm">Add Stremio Addon</h1>
+        <button type="button" class="icon-close" command="close" commandfor="addon-dialog" aria-label="Close">×</button>
+      </div>
+      <label class="field-label">
+        <span>Addon Manifest URL</span>
+        <input type="text" id="addon-url" class="field-input field-mono" required placeholder="https://example.com/manifest.json or stremio://...">
+      </label>
+      <p class="field-hint">Kinoflux validates and stores addon manifests locally in <code>~/.kinoflux/addons.json</code>.</p>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" command="close" commandfor="addon-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary">Validate &amp; Add</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- NATIVE DIALOG: Settings -->
+  <dialog id="settings-dialog" class="studio-dialog" closedby="any" aria-labelledby="settings-dialog-title">
+    <form id="settings-form" class="dialog-body">
+      <div class="dialog-header">
+        <h1 id="settings-dialog-title" class="dialog-heading-sm">Studio Settings</h1>
+        <button type="button" class="icon-close" command="close" commandfor="settings-dialog" aria-label="Close">×</button>
+      </div>
+
+      <label class="field-label">
+        <span>Media Library Folder</span>
+        <div class="input-with-btn">
+          <input type="text" id="set-download-dir" class="field-input field-mono" placeholder="~/Videos/Kinoflux">
+          <button type="button" class="btn btn-ghost btn-sm" id="browse-folder-btn">Browse</button>
+        </div>
+      </label>
+
+      <div class="form-grid">
+        <label class="field-label">
+          <span>Default Container</span>
+          <select id="set-container" class="field-select">
+            <option value="mkv">MKV (best compatibility for subs)</option>
+            <option value="mp4">MP4 (universal players)</option>
+            <option value="webm">WEBM</option>
+          </select>
+        </label>
+        <label class="field-label">
+          <span>Default Resolution</span>
+          <select id="set-quality" class="field-select">
+            <option value="best">Best Available</option>
+            <option value="2160p">4K (2160p)</option>
+            <option value="1080p">1080p Full HD</option>
+            <option value="720p">720p HD</option>
+            <option value="480p">480p SD</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="form-grid">
+        <label class="field-label">
+          <span>Subtitle Language</span>
+          <input type="text" id="set-sub-lang" class="field-input" placeholder="en">
+        </label>
+        <label class="field-label">
+          <span>Preferred Player</span>
+          <select id="set-player" class="field-select">
+            <option value="builtin">Built-in Cinema Player</option>
+            <option value="mpv">mpv</option>
+            <option value="vlc">VLC</option>
+            <option value="iina">IINA (macOS)</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field-label">
+        <span>TMDB API Key (optional — unlocks full theatrical Movie discovery)</span>
+        <input type="password" id="set-tmdb-key" class="field-input field-mono" placeholder="Leave blank for zero-key Open Cinema + TVMaze + AniList">
+      </label>
+
+      <fieldset class="theme-fieldset">
+        <legend>Appearance</legend>
+        <div class="theme-options" role="radiogroup" aria-label="Color scheme">
+          <label class="theme-opt">
+            <input type="radio" name="theme" value="system" checked>
+            <span>System</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="theme" value="dark">
+            <span>Dark</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="theme" value="light">
+            <span>Light</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <label class="checkbox-inline">
+        <input type="checkbox" id="set-embed-subs" checked>
+        <span>Embed subtitles automatically when available</span>
+      </label>
+      <label class="checkbox-inline">
+        <input type="checkbox" id="set-nsfw-filter" checked>
+        <span>Filter NSFW channels from Live TV directory</span>
+      </label>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" command="close" commandfor="settings-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- NATIVE DIALOG: 3-Step First-Run Setup Wizard -->
+  <dialog id="wizard-dialog" class="studio-dialog dialog-lg" aria-labelledby="wizard-title">
+    <div class="dialog-body wizard-body">
+      <div class="wizard-header">
+        <div class="wizard-brand">
+          <img src="/static/assets/kinoflux-icon.png" alt="" width="40" height="40">
+          <div>
+            <h1 id="wizard-title" class="dialog-heading-sm">Welcome to Kinoflux</h1>
+            <p class="field-hint">Quick 3-step studio check before your first stream or download.</p>
+          </div>
+        </div>
+        <div class="wizard-steps-indicator" aria-label="Setup progress">
+          <span class="wiz-dot is-active" data-wiz-dot="1">1</span>
+          <span class="wiz-dot" data-wiz-dot="2">2</span>
+          <span class="wiz-dot" data-wiz-dot="3">3</span>
+        </div>
+      </div>
+
+      <div class="wizard-panel" data-wiz-step="1">
+        <h2>Prerequisite &amp; Engine Check</h2>
+        <p class="field-hint">Kinoflux bundles zero-key discovery and FFmpeg/yt-dlp extraction, and auto-detects optional CLI bridges.</p>
+        <div id="wizard-checks" class="wizard-checks"></div>
+      </div>
+
+      <div class="wizard-panel" data-wiz-step="2" hidden>
+        <h2>Media Library &amp; Defaults</h2>
+        <label class="field-label">
+          <span>Download &amp; DVR Folder</span>
+          <div class="input-with-btn">
+            <input type="text" id="wiz-dir" class="field-input field-mono">
+            <button type="button" class="btn btn-ghost btn-sm" id="wiz-browse-btn">Browse</button>
+          </div>
+        </label>
+        <div class="form-grid">
+          <label class="field-label">
+            <span>Default Container</span>
+            <select id="wiz-container" class="field-select">
+              <option value="mkv">MKV</option>
+              <option value="mp4">MP4</option>
+              <option value="webm">WEBM</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Default Quality</span>
+            <select id="wiz-quality" class="field-select">
+              <option value="best">Best Available</option>
+              <option value="1080p" selected>1080p Full HD</option>
+              <option value="2160p">4K (2160p)</option>
+              <option value="720p">720p HD</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="wizard-panel" data-wiz-step="3" hidden>
+        <h2>Pick Your Studio Theme</h2>
+        <p class="field-hint">Kinoflux automatically matches your OS appearance. You can pin a scheme anytime in Settings.</p>
+        <div class="theme-options wizard-theme-options" role="radiogroup" aria-label="Initial color scheme">
+          <label class="theme-opt">
+            <input type="radio" name="wiz-theme" value="system" checked>
+            <span>System</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="wiz-theme" value="dark">
+            <span>Dark Studio</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="wiz-theme" value="light">
+            <span>Light Studio</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" id="wiz-back-btn" hidden>Back</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-ghost" id="wiz-skip-btn">Skip</button>
+        <button type="button" class="btn btn-primary" id="wiz-next-btn">Next</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- hls.js for browser HLS live TV playback -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

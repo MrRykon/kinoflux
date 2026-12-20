@@ -1,0 +1,21 @@
+services:
+  kinoflux:
+    build:
+      context: .
+      args:
+        UID: "${PUID:-1000}"
+        GID: "${PGID:-1000}"
+    container_name: kinoflux
+    ports:
+      - "8765:8765"
+    volumes:
+      - kinoflux_media:/media
+      - kinoflux_config:/home/kinoflux/.kinoflux
+    environment:
+      - TZ=${TZ:-UTC}
+      - KINOFLUX_DOWNLOAD_DIR=/media
+    restart: unless-stopped
+
+volumes:
+  kinoflux_media:
+  kinoflux_config:

@@ -1,0 +1,60 @@
+[project]
+name = "kinoflux"
+version = "0.1.0"
+description = "Open-source desktop & web studio for discovering, streaming, and downloading movies, TV shows, anime, and live IPTV."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "MrRykon" }]
+keywords = ["cinema", "movies", "tv-shows", "anime", "iptv", "live-tv", "downloader", "hls", "fastapi", "pywebview"]
+classifiers = [
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Video",
+]
+
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "pydantic>=2.9.0",
+    "httpx>=0.27.0",
+    "yt-dlp>=2025.1.15",
+    "imageio-ffmpeg>=0.5.1",
+    "platformdirs>=4.3.0",
+    "python-multipart>=0.0.20",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "pywebview>=5.3",
+    "pyinstaller>=6.11.0",
+]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "respx>=0.21.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/MrRykon/kinoflux"
+Repository = "https://github.com/MrRykon/kinoflux"
+Issues = "https://github.com/MrRykon/kinoflux/issues"
+
+[project.scripts]
+kinoflux = "kinoflux.__main__:main"
+kinoflux-app = "kinoflux.desktop:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["kinoflux"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
