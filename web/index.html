@@ -65,7 +65,7 @@
           <img src="/static/assets/kinoflux-icon.png" alt="" width="34" height="34" class="brand-icon">
           <div class="brand-copy">
             <span class="brand-wordmark">Kinoflux</span>
-            <span class="brand-sub">Studio v0.1</span>
+            <span class="brand-sub">Studio v0.2</span>
           </div>
         </a>
 
@@ -76,6 +76,14 @@
               <path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 7h5M17 17h5"/>
             </svg>
             <span>Discover</span>
+          </button>
+
+          <button type="button" class="side-nav-item" data-view="watchlist" id="nav-watchlist">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span>Watchlist</span>
+            <span class="nav-count" id="watchlist-count" hidden>0</span>
           </button>
 
           <button type="button" class="side-nav-item" data-view="livetv" id="nav-livetv">
@@ -121,20 +129,33 @@
           <span class="status-dot" aria-hidden="true"></span>
           <span id="engine-status-text">Initializing…</span>
         </div>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm sidebar-settings-btn"
-          id="open-settings-btn"
-          command="show-modal"
-          commandfor="settings-dialog"
-          title="Settings (Ctrl/Cmd + ,)"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-          <span>Settings</span>
-        </button>
+        <div class="sidebar-footer-actions">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm sidebar-settings-btn"
+            id="open-settings-btn"
+            command="show-modal"
+            commandfor="settings-dialog"
+            title="Settings (Ctrl/Cmd + ,)"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            <span>Settings</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm sidebar-shortcuts-btn"
+            id="open-shortcuts-btn"
+            command="show-modal"
+            commandfor="shortcuts-dialog"
+            title="Keyboard shortcuts (?)"
+            aria-label="Keyboard shortcuts"
+          >
+            <kbd>?</kbd>
+          </button>
+        </div>
       </div>
     </aside>
 
@@ -186,7 +207,23 @@
           <div id="discover-grid" class="poster-grid" aria-live="polite"></div>
         </section>
 
-        <!-- VIEW 2: LIVE TV (IPTV STUDIO) -->
+        <!-- VIEW 2: WATCHLIST -->
+        <section id="view-watchlist" class="view" hidden aria-label="Saved Watchlist">
+          <div class="section-head">
+            <div>
+              <h1 class="page-title">Watchlist</h1>
+              <p class="page-subtitle">Saved movies, TV shows, and anime ready to inspect, stream, or download anytime.</p>
+            </div>
+            <div class="head-actions">
+              <span class="mono-chip" id="watchlist-summary">0 saved</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="watchlist-browse-btn">Browse Discover</button>
+            </div>
+          </div>
+
+          <div id="watchlist-grid" class="poster-grid" aria-live="polite"></div>
+        </section>
+
+        <!-- VIEW 3: LIVE TV (IPTV STUDIO) -->
         <section id="view-livetv" class="view" hidden aria-label="Live TV and IPTV Studio">
           <div class="livetv-layout">
             <div class="player-column">
@@ -245,8 +282,13 @@
             <aside class="guide-drawer" aria-label="Channel guide">
               <div class="guide-head">
                 <div class="guide-title-row">
-                  <h2>Channel Guide</h2>
-                  <span class="mono-chip" id="channel-total-chip">0</span>
+                  <div class="guide-title-group">
+                    <h2>Channel Guide</h2>
+                    <span class="mono-chip" id="channel-total-chip">0</span>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="iptv-export-btn" title="Export current filtered channels or favorites as .m3u">
+                    Export M3U
+                  </button>
                 </div>
                 <div class="guide-search-row">
                   <input type="search" id="iptv-search" class="field-input" placeholder="Search channels, countries…">
@@ -389,14 +431,27 @@
             </div>
           </div>
 
-          <div class="subsection-head">
-            <h2>Active Queue</h2>
-            <span class="mono-chip" id="queue-summary">0 jobs</span>
+          <div class="subsection-head queue-toolbar">
+            <div class="queue-toolbar-left">
+              <h2>Active Queue</h2>
+              <span class="mono-chip" id="queue-summary">0 jobs</span>
+            </div>
+            <div class="head-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="retry-failed-btn">Retry Failed</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="clear-completed-btn">Clear Completed</button>
+            </div>
+          </div>
+          <div id="queue-stats-strip" class="stats-strip" aria-live="polite">
+            <span class="stat-pill"><strong id="qstat-active">0</strong> Active</span>
+            <span class="stat-dot-sep" aria-hidden="true">·</span>
+            <span class="stat-pill"><strong id="qstat-completed">0</strong> Completed</span>
+            <span class="stat-dot-sep" aria-hidden="true">·</span>
+            <span class="stat-pill"><strong id="qstat-failed">0</strong> Failed</span>
           </div>
           <div id="queue-list" class="queue-list"></div>
         </section>
 
-        <!-- VIEW 4: LIBRARY & HISTORY -->
+        <!-- VIEW 5: LIBRARY & HISTORY -->
         <section id="view-library" class="view" hidden aria-label="Media Library and History">
           <div class="section-head">
             <div>
@@ -408,6 +463,28 @@
               <button type="button" class="btn btn-ghost btn-sm btn-danger-ghost" id="clear-library-btn">Clear History</button>
             </div>
           </div>
+
+          <div class="library-toolbar">
+            <div class="library-search-wrap">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="command-icon" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <path d="M21 21l-4.35-4.35"/>
+              </svg>
+              <input type="search" id="library-search" class="field-input library-search-input" placeholder="Search library titles, formats, or filenames…" autocomplete="off">
+            </div>
+            <div class="filter-chips" role="group" aria-label="Filter library by category" id="library-filter-chips">
+              <button type="button" class="chip-toggle is-active" data-lib-kind="all" aria-pressed="true">All</button>
+              <button type="button" class="chip-toggle" data-lib-kind="movie" aria-pressed="false">Movies</button>
+              <button type="button" class="chip-toggle" data-lib-kind="tv" aria-pressed="false">TV</button>
+              <button type="button" class="chip-toggle" data-lib-kind="anime" aria-pressed="false">Anime</button>
+              <button type="button" class="chip-toggle" data-lib-kind="live" aria-pressed="false">Live DVR</button>
+            </div>
+          </div>
+
+          <div id="library-stats-bar" class="stats-strip" aria-live="polite">
+            <span id="lib-stat-summary">0 items · 0 B stored</span>
+          </div>
+
           <div id="library-grid" class="library-grid"></div>
         </section>
 
@@ -470,6 +547,7 @@
         <div class="media-actions" id="md-actions">
           <button type="button" class="btn btn-primary" id="md-watch-btn" hidden>Watch Now</button>
           <button type="button" class="btn btn-signal" id="md-download-btn" hidden>Download Stream</button>
+          <button type="button" class="btn btn-ghost" id="md-watchlist-btn" aria-pressed="false">Save to Watchlist</button>
           <button type="button" class="btn btn-ghost" id="md-trailer-btn" hidden>Send Trailer to Downloader</button>
           <a class="btn btn-ghost" id="md-external-link" href="#" target="_blank" rel="noopener noreferrer">Open Source</a>
         </div>
@@ -480,7 +558,11 @@
   <!-- NATIVE DIALOG: In-App Cinema Player -->
   <dialog id="player-dialog" class="studio-dialog dialog-xl" closedby="any" aria-labelledby="player-dialog-title">
     <div class="dialog-header">
-      <h1 id="player-dialog-title" class="dialog-heading-sm">Now Playing</h1>
+      <div class="player-header-title">
+        <h1 id="player-dialog-title" class="dialog-heading-sm">Now Playing</h1>
+        <span class="mono-chip" id="player-resume-chip" hidden></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="player-restart-btn" hidden>Restart</button>
+      </div>
       <button type="button" class="icon-close" id="close-player-btn" command="close" commandfor="player-dialog" aria-label="Close player">×</button>
     </div>
     <div class="modal-video-wrap">
@@ -703,6 +785,97 @@
         <div class="spacer"></div>
         <button type="button" class="btn btn-ghost" id="wiz-skip-btn">Skip</button>
         <button type="button" class="btn btn-primary" id="wiz-next-btn">Next</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- NATIVE DIALOG: Rename Library Item -->
+  <dialog id="rename-dialog" class="studio-dialog dialog-sm" closedby="any" aria-labelledby="rename-dialog-title">
+    <form id="rename-form" class="dialog-body">
+      <div class="dialog-header">
+        <h1 id="rename-dialog-title" class="dialog-heading-sm">Rename Item</h1>
+        <button type="button" class="icon-close" command="close" commandfor="rename-dialog" aria-label="Close">×</button>
+      </div>
+      <label class="field-label">
+        <span>New Title</span>
+        <input type="text" id="rename-input" class="field-input" required maxlength="200" autocomplete="off" autofocus>
+      </label>
+      <p class="field-hint">Renames the library entry and sanitizes the file name on disk while keeping its original extension.</p>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" command="close" commandfor="rename-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="rename-submit-btn">Save Name</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- NATIVE DIALOG: Convert Library Item Format -->
+  <dialog id="convert-dialog" class="studio-dialog dialog-sm" closedby="any" aria-labelledby="convert-dialog-title">
+    <form id="convert-form" class="dialog-body">
+      <div class="dialog-header">
+        <h1 id="convert-dialog-title" class="dialog-heading-sm">Convert Format</h1>
+        <button type="button" class="icon-close" command="close" commandfor="convert-dialog" aria-label="Close">×</button>
+      </div>
+      <p class="field-hint" id="convert-source-label">Select a target container for conversion with bundled FFmpeg. The original file is kept untouched.</p>
+      <fieldset class="format-fieldset">
+        <legend>Target Format</legend>
+        <div class="format-options" role="radiogroup" aria-label="Target format">
+          <label class="theme-opt">
+            <input type="radio" name="convert-format" value="mp4" checked>
+            <span>MP4</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="convert-format" value="mkv">
+            <span>MKV</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="convert-format" value="webm">
+            <span>WEBM</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="convert-format" value="mp3">
+            <span>MP3</span>
+          </label>
+          <label class="theme-opt">
+            <input type="radio" name="convert-format" value="flac">
+            <span>FLAC</span>
+          </label>
+        </div>
+      </fieldset>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" command="close" commandfor="convert-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="convert-submit-btn">Convert &amp; Add Copy</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- NATIVE DIALOG: Keyboard Shortcuts -->
+  <dialog id="shortcuts-dialog" class="studio-dialog dialog-sm" closedby="any" aria-labelledby="shortcuts-dialog-title">
+    <div class="dialog-body">
+      <div class="dialog-header">
+        <h1 id="shortcuts-dialog-title" class="dialog-heading-sm">Keyboard Shortcuts</h1>
+        <button type="button" class="icon-close" command="close" commandfor="shortcuts-dialog" aria-label="Close">×</button>
+      </div>
+      <dl class="shortcuts-list">
+        <div class="shortcut-row">
+          <dt>Search catalog or paste stream URL</dt>
+          <dd><kbd class="command-kbd">⌘K</kbd></dd>
+        </div>
+        <div class="shortcut-row">
+          <dt>Open Studio Settings</dt>
+          <dd><kbd class="command-kbd">⌘,</kbd></dd>
+        </div>
+        <div class="shortcut-row">
+          <dt>Show Keyboard Shortcuts</dt>
+          <dd><kbd class="command-kbd">?</kbd></dd>
+        </div>
+        <div class="shortcut-row">
+          <dt>Close Open Dialog</dt>
+          <dd><kbd class="command-kbd">Esc</kbd></dd>
+        </div>
+      </dl>
+      <p class="field-hint">On Windows and Linux, use <kbd class="command-kbd">Ctrl</kbd> instead of <kbd class="command-kbd">⌘</kbd>.</p>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-primary btn-sm" command="close" commandfor="shortcuts-dialog" autofocus>Done</button>
       </div>
     </div>
   </dialog>

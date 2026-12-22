@@ -2,7 +2,7 @@
 ; Bundles Python runtime, yt-dlp, httpx, certifi, FastAPI, pywebview, and FFmpeg — zero manual prerequisites.
 
 #define MyAppName "Kinoflux"
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.2.0"
 #define MyAppPublisher "MrRykon"
 #define MyAppURL "https://github.com/MrRykon/kinoflux"
 #define MyAppExeName "Kinoflux.exe"
@@ -16,7 +16,7 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
 AppCopyright=MIT License - {#MyAppPublisher}
-VersionInfoVersion=0.1.0.0
+VersionInfoVersion=0.2.0.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Cinema, Anime & Live TV Studio Installer
 VersionInfoProductName={#MyAppName}

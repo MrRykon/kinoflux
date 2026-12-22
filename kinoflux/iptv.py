@@ -514,8 +514,44 @@ def query_channels(
             continue
         filtered.append(ch)
 
+    # Stable sort puts favorites first while preserving relative order in each group
+    filtered.sort(key=lambda ch: 0 if ch.is_favorite else 1)
+
     total = len(filtered)
     return filtered[offset : offset + limit], total
+
+
+def _m3u_attr_escape(value: str) -> str:
+    return value.replace("\r", " ").replace("\n", " ").replace('"', "'").strip()
+
+
+def export_channels_m3u(channels: list[Channel]) -> str:
+    """Serialize channels into a valid #EXTM3U playlist with #EXTINF attributes and #EXTVLCOPT headers."""
+    lines = ["#EXTM3U"]
+    for ch in channels:
+        safe_name = ch.name.replace("\r", " ").replace("\n", " ").strip() or ch.id
+        attrs = [f'tvg-id="{_m3u_attr_escape(ch.id)}"', f'tvg-name="{_m3u_attr_escape(safe_name)}"']
+        if ch.logo:
+            attrs.append(f'tvg-logo="{_m3u_attr_escape(ch.logo)}"')
+        if ch.country:
+            attrs.append(f'tvg-country="{_m3u_attr_escape(ch.country.upper())}"')
+        if ch.languages:
+            attrs.append(f'tvg-language="{_m3u_attr_escape(";".join(ch.languages))}"')
+        if ch.categories:
+            attrs.append(f'group-title="{_m3u_attr_escape(";".join(ch.categories))}"')
+        lines.append(f'#EXTINF:-1 {" ".join(attrs)},{safe_name}')
+        ua = ch.headers.get("User-Agent")
+        if ua:
+            clean_ua = ua.replace("\r", "").replace("\n", "").strip()
+            if clean_ua:
+                lines.append(f"#EXTVLCOPT:http-user-agent={clean_ua}")
+        ref = ch.headers.get("Referer")
+        if ref:
+            clean_ref = ref.replace("\r", "").replace("\n", "").strip()
+            if clean_ref:
+                lines.append(f"#EXTVLCOPT:http-referrer={clean_ref}")
+        lines.append(ch.stream_url.strip())
+    return "\n".join(lines) + "\n"
 
 
 def get_iptv_meta(nsfw_filter: bool = True) -> dict[str, Any]:

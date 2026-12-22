@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, AsyncIterator
 
@@ -20,15 +21,19 @@ from kinoflux.catalog import discover_catalog, search_catalog
 from kinoflux.downloader import (
     DownloadManager,
     clear_history,
+    convert_history_entry,
     default_library_dir,
     delete_history_entry,
     get_history_entry,
+    get_library_stats,
     inspect_url,
-    load_history,
+    query_history,
+    rename_history_entry,
 )
 from kinoflux.iptv import (
     add_custom_playlist,
     delete_custom_playlist,
+    export_channels_m3u,
     get_all_channels,
     get_iptv_meta,
     is_safe_public_url,
@@ -43,12 +48,18 @@ from kinoflux.models import (
     BatchInspectRequest,
     BatchInspectResponse,
     DownloadRequest,
+    DownloadStats,
     HealthResponse,
     HistoryEntry,
     InspectRequest,
     InspectResponse,
     JobStatus,
+    LibraryConvertRequest,
+    LibraryRenameRequest,
+    LibraryStats,
     MediaItem,
+    PlaybackProgress,
+    PlaybackProgressRequest,
     PlayerLaunchRequest,
     PlaylistCreateRequest,
     PlaylistSource,
@@ -68,6 +79,8 @@ ROOT_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)
 WEB_DIR = ROOT_DIR / "web"
 ICONS_DIR = ROOT_DIR / "packaging" / "icons"
 SETTINGS_FILE = Path.home() / ".kinoflux" / "settings.json"
+WATCHLIST_FILE = Path.home() / ".kinoflux" / "watchlist.json"
+PROGRESS_FILE = Path.home() / ".kinoflux" / "progress.json"
 
 app = FastAPI(
     title="Kinoflux",
@@ -98,6 +111,50 @@ def _save_settings(settings: UserSettings) -> None:
     SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
     SETTINGS_FILE.write_text(
         json.dumps(settings.model_dump(mode="json"), indent=2),
+        encoding="utf-8",
+    )
+
+
+def _load_watchlist() -> list[MediaItem]:
+    if WATCHLIST_FILE.exists():
+        try:
+            raw = json.loads(WATCHLIST_FILE.read_text(encoding="utf-8"))
+            if isinstance(raw, list):
+                return [MediaItem.model_validate(item) for item in raw]
+        except (OSError, ValueError):
+            pass
+    return []
+
+
+def _save_watchlist(items: list[MediaItem]) -> None:
+    WATCHLIST_FILE.parent.mkdir(parents=True, exist_ok=True)
+    WATCHLIST_FILE.write_text(
+        json.dumps([item.model_dump(mode="json") for item in items], indent=2),
+        encoding="utf-8",
+    )
+
+
+def _load_progress() -> dict[str, PlaybackProgress]:
+    if PROGRESS_FILE.exists():
+        try:
+            raw = json.loads(PROGRESS_FILE.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                result: dict[str, PlaybackProgress] = {}
+                for k, v in raw.items():
+                    try:
+                        result[str(k)] = PlaybackProgress.model_validate(v)
+                    except ValueError:
+                        pass
+                return result
+        except (OSError, ValueError):
+            pass
+    return {}
+
+
+def _save_progress(progress_map: dict[str, PlaybackProgress]) -> None:
+    PROGRESS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PROGRESS_FILE.write_text(
+        json.dumps({k: v.model_dump(mode="json") for k, v in progress_map.items()}, indent=2),
         encoding="utf-8",
     )
 
@@ -168,6 +225,67 @@ async def catalog_search(
     return await search_catalog(query=q, kind=kind, tmdb_api_key=_current_settings.tmdb_api_key)
 
 
+# --- Watchlist / Bookmarks ---
+
+@app.get("/api/watchlist", response_model=list[MediaItem])
+async def get_watchlist() -> list[MediaItem]:
+    return _load_watchlist()
+
+
+@app.post("/api/watchlist", response_model=MediaItem)
+async def upsert_watchlist_item(item: MediaItem) -> MediaItem:
+    items = [existing for existing in _load_watchlist() if existing.id != item.id]
+    items.insert(0, item)
+    _save_watchlist(items)
+    return item
+
+
+@app.delete("/api/watchlist/{item_id}")
+async def delete_watchlist_item(item_id: str) -> dict[str, Any]:
+    items = _load_watchlist()
+    filtered = [existing for existing in items if existing.id != item_id]
+    if len(filtered) == len(items):
+        raise HTTPException(status_code=404, detail="Watchlist item not found.")
+    _save_watchlist(filtered)
+    return {"ok": True}
+
+
+# --- Playback Progress / Continue Watching ---
+
+@app.get("/api/progress", response_model=dict[str, PlaybackProgress])
+async def get_progress() -> dict[str, PlaybackProgress]:
+    return _load_progress()
+
+
+@app.post("/api/progress", response_model=PlaybackProgress)
+async def save_progress_item(req: PlaybackProgressRequest) -> PlaybackProgress:
+    progress_map = _load_progress()
+    pct = round(min(100.0, req.position_sec / req.duration_sec * 100.0), 1) if req.duration_sec > 0 else 0.0
+    record = PlaybackProgress(
+        item_id=req.item_id,
+        title=req.title,
+        position_sec=req.position_sec,
+        duration_sec=req.duration_sec,
+        progress_pct=pct,
+        kind=req.kind,
+        poster=req.poster,
+        updated_at=datetime.now(timezone.utc).isoformat(),
+    )
+    progress_map[req.item_id] = record
+    _save_progress(progress_map)
+    return record
+
+
+@app.delete("/api/progress/{item_id}")
+async def delete_progress_item(item_id: str) -> dict[str, Any]:
+    progress_map = _load_progress()
+    if item_id not in progress_map:
+        raise HTTPException(status_code=404, detail="Progress entry not found.")
+    del progress_map[item_id]
+    _save_progress(progress_map)
+    return {"ok": True}
+
+
 # --- Live TV & IPTV ---
 
 @app.get("/api/iptv/channels")
@@ -233,6 +351,31 @@ async def iptv_delete_playlist(playlist_id: str) -> dict[str, Any]:
 async def iptv_toggle_favorite(channel_id: str) -> dict[str, Any]:
     is_fav = toggle_favorite(channel_id)
     return {"channel_id": channel_id, "is_favorite": is_fav}
+
+
+@app.get("/api/iptv/export.m3u")
+async def iptv_export_m3u(
+    favorites_only: bool = Query(False),
+    category: str = Query(""),
+    country: str = Query(""),
+    q: str = Query(""),
+) -> Response:
+    """Export filtered IPTV channels (favorites first) as a downloadable #EXTM3U playlist."""
+    channels, _ = query_channels(
+        q=q,
+        category=category,
+        country=country,
+        favorites_only=favorites_only,
+        limit=10000,
+        offset=0,
+        nsfw_filter=_current_settings.nsfw_filter,
+    )
+    m3u_content = export_channels_m3u(channels)
+    return Response(
+        content=m3u_content,
+        media_type="audio/x-mpegurl",
+        headers={"Content-Disposition": 'attachment; filename="kinoflux-channels.m3u"'},
+    )
 
 
 @app.get("/api/iptv/proxy")
@@ -341,6 +484,30 @@ async def list_downloads() -> list[JobStatus]:
     return download_manager.list_jobs()
 
 
+@app.get("/api/downloads/stats", response_model=DownloadStats)
+async def download_stats() -> DownloadStats:
+    return download_manager.get_stats()
+
+
+@app.post("/api/downloads/retry-failed", response_model=list[JobStatus])
+async def retry_failed_downloads() -> list[JobStatus]:
+    return download_manager.retry_failed(start_task=True)
+
+
+@app.post("/api/downloads/clear-completed")
+async def clear_completed_downloads() -> dict[str, int]:
+    removed = download_manager.clear_completed()
+    return {"removed": removed}
+
+
+@app.post("/api/downloads/{job_id}/retry", response_model=JobStatus)
+async def retry_download(job_id: str) -> JobStatus:
+    job = download_manager.retry(job_id, start_task=True)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or request unavailable for retry.")
+    return job
+
+
 @app.get("/api/downloads/{job_id}/events")
 async def download_events(job_id: str) -> StreamingResponse:
     job = download_manager.jobs.get(job_id)
@@ -390,8 +557,42 @@ async def stop_dvr_download(job_id: str) -> dict[str, Any]:
 # --- Library & History ---
 
 @app.get("/api/library", response_model=list[HistoryEntry])
-async def get_library() -> list[HistoryEntry]:
-    return load_history()
+async def get_library(
+    q: str = Query(""),
+    kind: str = Query(""),
+) -> list[HistoryEntry]:
+    return query_history(q=q, kind=kind)
+
+
+@app.get("/api/library/stats", response_model=LibraryStats)
+async def library_stats() -> LibraryStats:
+    return get_library_stats()
+
+
+@app.post("/api/library/{entry_id}/rename", response_model=HistoryEntry)
+async def rename_library_item(entry_id: str, req: LibraryRenameRequest) -> HistoryEntry:
+    try:
+        return rename_history_entry(entry_id, req.title)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileExistsError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/library/{entry_id}/convert", response_model=HistoryEntry)
+async def convert_library_item(entry_id: str, req: LibraryConvertRequest) -> HistoryEntry:
+    loop = asyncio.get_running_loop()
+    try:
+        return await loop.run_in_executor(None, convert_history_entry, entry_id, req.container)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        status_code = 503 if "not available" in str(exc).lower() else 500
+        raise HTTPException(status_code=status_code, detail=str(exc)) from exc
 
 
 @app.delete("/api/library/{entry_id}")

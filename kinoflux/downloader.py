@@ -17,10 +17,13 @@ from urllib.parse import urlparse
 import httpx
 
 from kinoflux.models import (
+    ConvertContainer,
     DownloadRequest,
+    DownloadStats,
     HistoryEntry,
     InspectResponse,
     JobStatus,
+    LibraryStats,
     StreamFormatInfo,
 )
 from kinoflux.providers import resolve_ffmpeg_path
@@ -299,12 +302,205 @@ def get_history_entry(entry_id: str) -> Optional[HistoryEntry]:
     return None
 
 
+def query_history(q: str = "", kind: str = "") -> list[HistoryEntry]:
+    """Return history entries filtered by optional search query and media kind."""
+    entries = load_history()
+    ql = q.strip().lower()
+    kf = kind.strip().lower()
+    if not ql and (not kf or kf == "all"):
+        return entries
+
+    result: list[HistoryEntry] = []
+    for entry in entries:
+        if kf and kf != "all" and entry.kind.lower() != kf:
+            continue
+        if ql:
+            haystack = " ".join(
+                [
+                    entry.title,
+                    entry.container,
+                    entry.year or "",
+                    Path(entry.output_path).name,
+                ]
+            ).lower()
+            if ql not in haystack:
+                continue
+        result.append(entry)
+    return result
+
+
+def get_library_stats() -> LibraryStats:
+    """Compute aggregate library statistics across persisted history entries."""
+    entries = load_history()
+    total_bytes = 0
+    existing_files = 0
+    by_kind: dict[str, int] = {}
+    for entry in entries:
+        by_kind[entry.kind] = by_kind.get(entry.kind, 0) + 1
+        if entry.file_exists:
+            existing_files += 1
+            try:
+                disk_size = Path(entry.output_path).stat().st_size
+                total_bytes += disk_size if disk_size > 0 else entry.file_size_bytes
+            except OSError:
+                total_bytes += entry.file_size_bytes
+        else:
+            total_bytes += entry.file_size_bytes
+    return LibraryStats(
+        total_items=len(entries),
+        total_bytes=total_bytes,
+        existing_files=existing_files,
+        by_kind=by_kind,
+    )
+
+
+def rename_history_entry(entry_id: str, new_title: str) -> HistoryEntry:
+    """Rename a library entry's title and safely rename its file on disk inside the same parent directory."""
+    clean_title = new_title.strip()
+    if not clean_title:
+        raise ValueError("Title cannot be empty.")
+
+    entries = load_history()
+    target_idx: Optional[int] = None
+    for idx, entry in enumerate(entries):
+        if entry.entry_id == entry_id:
+            target_idx = idx
+            break
+    if target_idx is None:
+        raise KeyError(f"Library entry '{entry_id}' not found.")
+
+    entry = entries[target_idx]
+    old_path = Path(entry.output_path)
+    if old_path.exists():
+        safe_stem = sanitize_filename(clean_title)
+        new_path = old_path.parent / f"{safe_stem}{old_path.suffix}"
+        # Guard against directory escape even if sanitize_filename is modified later
+        if new_path.resolve().parent != old_path.resolve().parent:
+            raise ValueError("Renamed file must remain inside the same directory.")
+        if new_path != old_path:
+            if new_path.exists():
+                raise FileExistsError(f"A file named '{new_path.name}' already exists.")
+            old_path.rename(new_path)
+        entry.output_path = str(new_path)
+        entry.file_exists = new_path.exists()
+        try:
+            entry.file_size_bytes = new_path.stat().st_size
+        except OSError:
+            pass
+    else:
+        entry.file_exists = False
+
+    entry.title = clean_title
+    entries[target_idx] = entry
+    _save_history(entries)
+    return entry
+
+
+def _unique_convert_output_path(src_path: Path, target_container: ConvertContainer) -> Path:
+    ext = f".{target_container}"
+    candidate = src_path.with_suffix(ext)
+    if candidate.resolve() == src_path.resolve():
+        candidate = src_path.parent / f"{src_path.stem} ({target_container}){ext}"
+    counter = 2
+    while candidate.exists():
+        candidate = src_path.parent / f"{src_path.stem} ({counter}){ext}"
+        counter += 1
+    return candidate
+
+
+def _run_ffmpeg_cmd(cmd: list[str]) -> tuple[int, str]:
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
+    return proc.returncode, (proc.stderr or "").strip()
+
+
+def convert_history_entry(entry_id: str, target_container: ConvertContainer) -> HistoryEntry:
+    """Convert or remux a library file using FFmpeg and append the new entry to history."""
+    entry = get_history_entry(entry_id)
+    if not entry:
+        raise KeyError(f"Library entry '{entry_id}' not found.")
+
+    src_path = Path(entry.output_path)
+    if not src_path.exists():
+        raise FileNotFoundError(f"Source file not found on disk: {src_path.name}")
+
+    ffmpeg_path, _ = resolve_ffmpeg_path()
+    if not ffmpeg_path:
+        raise RuntimeError("FFmpeg is not available for media conversion.")
+
+    out_path = _unique_convert_output_path(src_path, target_container)
+    base_cmd = [ffmpeg_path, "-y", "-hide_banner", "-loglevel", "error", "-i", str(src_path)]
+
+    try:
+        if target_container == "mp3":
+            code, err = _run_ffmpeg_cmd([*base_cmd, "-vn", "-c:a", "libmp3lame", "-q:a", "2", str(out_path)])
+            if code != 0:
+                raise RuntimeError(f"FFmpeg MP3 extraction failed: {err or f'exit code {code}'}")
+        elif target_container == "flac":
+            code, err = _run_ffmpeg_cmd([*base_cmd, "-vn", "-c:a", "flac", str(out_path)])
+            if code != 0:
+                raise RuntimeError(f"FFmpeg FLAC extraction failed: {err or f'exit code {code}'}")
+        elif target_container == "mp4":
+            code, _ = _run_ffmpeg_cmd([*base_cmd, "-c", "copy", "-movflags", "+faststart", str(out_path)])
+            if code != 0 or not out_path.exists() or out_path.stat().st_size == 0:
+                out_path.unlink(missing_ok=True)
+                code, err = _run_ffmpeg_cmd(
+                    [*base_cmd, "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_path)]
+                )
+                if code != 0:
+                    raise RuntimeError(f"FFmpeg MP4 conversion failed: {err or f'exit code {code}'}")
+        elif target_container == "mkv":
+            code, _ = _run_ffmpeg_cmd([*base_cmd, "-c", "copy", str(out_path)])
+            if code != 0 or not out_path.exists() or out_path.stat().st_size == 0:
+                out_path.unlink(missing_ok=True)
+                code, err = _run_ffmpeg_cmd(
+                    [*base_cmd, "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-c:a", "aac", "-b:a", "192k", str(out_path)]
+                )
+                if code != 0:
+                    raise RuntimeError(f"FFmpeg MKV conversion failed: {err or f'exit code {code}'}")
+        elif target_container == "webm":
+            code, _ = _run_ffmpeg_cmd([*base_cmd, "-c", "copy", str(out_path)])
+            if code != 0 or not out_path.exists() or out_path.stat().st_size == 0:
+                out_path.unlink(missing_ok=True)
+                code, err = _run_ffmpeg_cmd(
+                    [*base_cmd, "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "4", "-crf", "32", "-b:v", "0", "-c:a", "libopus", str(out_path)]
+                )
+                if code != 0:
+                    raise RuntimeError(f"FFmpeg WebM conversion failed: {err or f'exit code {code}'}")
+
+        if not out_path.exists() or out_path.stat().st_size <= 0:
+            raise RuntimeError("Converted output file was empty or not created.")
+    except Exception:
+        out_path.unlink(missing_ok=True)
+        raise
+
+    new_entry = HistoryEntry(
+        entry_id=uuid.uuid4().hex[:12],
+        title=entry.title,
+        kind=entry.kind,
+        container=target_container,
+        quality="audio" if target_container in ("mp3", "flac") else entry.quality,
+        engine_used="FFmpeg Convert",
+        source_url=entry.source_url,
+        poster=entry.poster,
+        year=entry.year,
+        season=entry.season,
+        episode=entry.episode,
+        output_path=str(out_path),
+        file_size_bytes=out_path.stat().st_size,
+        file_exists=True,
+        completed_at=_now_iso(),
+    )
+    append_history(new_entry)
+    return new_entry
+
+
 # --- Download Manager with SSE & Graceful DVR Stop ---
 
 class DownloadManager:
     def __init__(self, base_dir: Optional[Path] = None) -> None:
         self.base_dir = (base_dir or default_library_dir()).expanduser()
         self.jobs: dict[str, JobStatus] = {}
+        self._requests: dict[str, DownloadRequest] = {}
         self._processes: dict[str, subprocess.Popen[bytes]] = {}
         self._cancel_flags: set[str] = set()
         self._stop_dvr_flags: set[str] = set()
@@ -392,10 +588,64 @@ class DownloadManager:
             created_at=_now_iso(),
         )
         self.jobs[job_id] = job
+        self._requests[job_id] = req.model_copy(deep=True)
         self._emit(job)
         if start_task:
             asyncio.create_task(self._run_job(job, req))
         return job
+
+    def get_stats(self) -> DownloadStats:
+        """Return aggregate download queue counts."""
+        active = 0
+        completed = 0
+        failed = 0
+        cancelled = 0
+        for job in self.jobs.values():
+            if job.status in ("queued", "downloading", "recording", "processing"):
+                active += 1
+            elif job.status == "completed":
+                completed += 1
+            elif job.status == "failed":
+                failed += 1
+            elif job.status == "cancelled":
+                cancelled += 1
+        return DownloadStats(
+            total=len(self.jobs),
+            active=active,
+            completed=completed,
+            failed=failed,
+            cancelled=cancelled,
+        )
+
+    def retry(self, job_id: str, start_task: bool = True) -> Optional[JobStatus]:
+        """Re-enqueue a previously submitted download job using its stored DownloadRequest."""
+        if job_id not in self.jobs:
+            return None
+        req = self._requests.get(job_id)
+        if req is None:
+            return None
+        return self.enqueue(req.model_copy(deep=True), start_task=start_task)
+
+    def retry_failed(self, start_task: bool = True) -> list[JobStatus]:
+        """Re-enqueue all jobs currently in the failed state."""
+        failed_ids = [jid for jid, job in self.jobs.items() if job.status == "failed" and jid in self._requests]
+        retried: list[JobStatus] = []
+        for jid in failed_ids:
+            new_job = self.retry(jid, start_task=start_task)
+            if new_job is not None:
+                retried.append(new_job)
+        return retried
+
+    def clear_completed(self) -> int:
+        """Remove completed jobs from memory and return the number removed."""
+        completed_ids = [jid for jid, job in self.jobs.items() if job.status == "completed"]
+        for jid in completed_ids:
+            self.jobs.pop(jid, None)
+            self._requests.pop(jid, None)
+            self._cancel_flags.discard(jid)
+            self._stop_dvr_flags.discard(jid)
+            self._subscribers.pop(jid, None)
+        return len(completed_ids)
 
     def cancel(self, job_id: str) -> bool:
         job = self.jobs.get(job_id)

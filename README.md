@@ -8,13 +8,13 @@
 
 *Sibling project to [NeedleDrop](https://github.com/MrRykon/needledrop) — built for moving pictures, broadcast airwaves, and zero-clutter archiving.*
 
-[![Version: 0.1.0](https://img.shields.io/badge/version-0.1.0-5cc8e6?style=flat-square&labelColor=15181e)](https://github.com/MrRykon/kinoflux/releases/latest)
+[![Version: 0.2.0](https://img.shields.io/badge/version-0.2.0-5cc8e6?style=flat-square&labelColor=15181e)](https://github.com/MrRykon/kinoflux/releases/latest)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-eef2f6?style=flat-square&labelColor=15181e)](https://www.python.org/)
 [![Engines: FFmpeg + yt-dlp](https://img.shields.io/badge/engines-FFmpeg%20%7C%20yt--dlp%20%7C%20iptv--org-e5a46b?style=flat-square&labelColor=15181e)](#ecosystem--inspiration-matrix)
 [![Design System: Stitch DESIGN.md](https://img.shields.io/badge/UI%2FUX-Stitch%20DESIGN.md-5cc8e6?style=flat-square&labelColor=15181e)](docs/DESIGN.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5ec49f?style=flat-square&labelColor=15181e)](LICENSE)
 
-[Download App](#download-desktop-app) · [App Showcase](#app-showcase) · [Features](#features) · [Architecture](#how-it-works) · [Ecosystem Matrix](#ecosystem--inspiration-matrix) · [Run from Source](#build-or-run-from-source)
+[Download App](#download-desktop-app) · [What's New in v0.2.0](#whats-new-in-v020) · [App Showcase](#app-showcase) · [Features](#features) · [Architecture](#how-it-works) · [Run from Source](#build-or-run-from-source)
 
 </div>
 
@@ -32,9 +32,23 @@ No Python install. No terminal wrestling. No hunting down `FFmpeg`. **Every inst
 | **Linux (x64)** | [Kinoflux-Linux-x64.tar.gz](https://github.com/MrRykon/kinoflux/releases/latest/download/Kinoflux-Linux-x64.tar.gz) | Python runtime, `yt-dlp`, `FFmpeg`, `certifi`, `FastAPI`, `.desktop` entry & `install.sh` |
 | **SHA-256 Checksums** | [SHA256SUMS.txt](https://github.com/MrRykon/kinoflux/releases/latest/download/SHA256SUMS.txt) | Official build checksums + GitHub Build Provenance Attestation |
 
-> [Browse all releases & release notes](https://github.com/MrRykon/kinoflux/releases/latest) · Push a version tag (`git tag v0.1.0 && git push origin v0.1.0`) or manually trigger the **Release Desktop App** GitHub Action to build, smoke-test, attest, and publish all installers automatically in CI.
+> [Browse all releases & release notes](https://github.com/MrRykon/kinoflux/releases/latest) · Push a version tag (`git tag v0.2.0 && git push origin v0.2.0`) or manually trigger the **Release Desktop App** GitHub Action to build, smoke-test, attest, and publish installers automatically — Windows & Linux ship immediately while macOS attaches as soon as its runner finishes.
 >
 > **Note:** Unsigned builds may prompt **More info → Run anyway** on Windows SmartScreen or **Open Anyway** in macOS Privacy & Security. On Linux, extract the tarball and run `./Kinoflux/install.sh` for zero-sudo desktop menu integration.
+
+---
+
+## What's New in v0.2.0
+
+A studio-grade polish pass built around faster daily archiving, seamless playback continuity, and zero-friction broadcast management:
+
+- **Watchlist Workspace** — Dedicated sidebar **Watchlist** with live count badge. Bookmark movies, TV series, and anime straight from **Discover** cards or the media detail dialog, with instant Open & Remove actions persisted locally.
+- **Continue Watching & Resume Playback** — The in-app HTML5 cinema player automatically saves playback progress (`POST /api/progress`) and resumes right where you left off. Library cards surface compact progress bars and timestamp chips.
+- **Built-In FFmpeg Format Converter** — Remux or transcode any library item non-destructively into **`MKV`**, **`MP4`**, **`WEBM`**, **`MP3`**, or **`FLAC`** using the bundled `FFmpeg` binary (stream-copy fast path with safe transcode fallback — your original file is never overwritten).
+- **Library Search, Safe Rename & Storage Stats** — Instant search (`?q=`), category filter chips (`All`, `Movies`, `TV`, `Anime`, `Live DVR`), a live storage strip (`items · GB stored`), and collision-checked file renaming locked safely inside the same directory.
+- **Downloader Queue Retry & Telemetry** — Compact **`Active · Completed · Failed`** queue strip, one-click **Retry** on cancelled/failed jobs, plus **Retry Failed** and **Clear Completed** toolbar actions.
+- **Live TV Favorites-First Guide & M3U Export** — Favorite channels stay pinned at the top of the Channel Guide with a subtle star indicator. Click **Export M3U** to download a standards-compliant `#EXTM3U` playlist (complete with `#EXTINF` metadata and `#EXTVLCOPT` headers) for your filtered view or favorites.
+- **Keyboard Shortcuts Modal** — Press `?` anywhere (or use the footer trigger) to view all studio shortcuts: `⌘K` Search / URL, `⌘,` Settings, `?` Shortcuts, and `Esc` Close Dialog.
 
 ---
 
@@ -73,12 +87,13 @@ No Python install. No terminal wrestling. No hunting down `FFmpeg`. **Every inst
 ## Features
 
 - **Unified Cinema, TV & Anime Discovery** — Browse zero-key trending anime (**AniList GraphQL**), TV series (**TVMaze**), and open-license films (**Blender Open Movies** with bundled bespoke poster art + **Internet Archive**), or add a **TMDB API key** in Settings to unlock full theatrical metadata.
-- **Live TV & IPTV Broadcast Studio** — Powered by the **[iptv-org/iptv](https://github.com/iptv-org/iptv)** global directory plus custom M3U/M3U8 playlist URLs or raw paste imports, complete with category/country filtering, favorites, and an **SSRF-protected local HLS CORS proxy**.
+- **Watchlist & Continue Watching** — Save movies, TV series, and anime to your persistent **Watchlist** and pick up any library video exactly where you left off with automatic playback position tracking and card progress bars.
+- **Live TV & IPTV Broadcast Studio** — Powered by the **[iptv-org/iptv](https://github.com/iptv-org/iptv)** global directory plus custom M3U/M3U8 playlist URLs or raw paste imports, complete with category/country filtering, favorites-first sorting, one-click **M3U playlist export**, and an **SSRF-protected local HLS CORS proxy**.
 - **One-Click Live DVR Recording** — Capture any live IPTV broadcast straight into your Library as `.mkv` with graceful `FFmpeg` container finalization when you click **Stop & Save DVR**.
-- **Universal Single & Batch Downloader** — Drop `.m3u8` (HLS), `.mpd` (DASH), `.mp4`/`.mkv`, YouTube, or Archive.org links; inspect available resolutions, bitrates, and subtitles before queueing with real-time **SSE progress streaming**.
-- **Library & In-App Cinema Player** — Manage completed movies, TV episodes, anime, and DVR captures with HTTP Range-enabled playback right inside Kinoflux, plus one-click native folder reveal in desktop mode.
+- **Universal Single & Batch Downloader** — Drop `.m3u8` (HLS), `.mpd` (DASH), `.mp4`/`.mkv`, YouTube, or Archive.org links; inspect available resolutions, bitrates, and subtitles before queueing with real-time **SSE progress streaming**, live queue stats, per-job **Retry**, **Retry Failed**, and **Clear Completed**.
+- **Library, Converter & In-App Cinema Player** — Search and filter completed movies, TV episodes, anime, and DVR captures; inspect storage totals; safely **rename** files on disk; convert non-destructively to `MKV`/`MP4`/`WEBM`/`MP3`/`FLAC` via bundled `FFmpeg`; play back via HTTP Range requests or reveal folders natively in desktop mode.
 - **Pluggable Ecosystem & External Player Forwarding** — Auto-detects `N_m3u8DL-RE`, `ani-cli`, `freeflix-cli`, `moviebox-tui`, `mpv`, `VLC`, and `IINA` (with `User-Agent`/`Referer` header forwarding) alongside **Stremio Addon** manifest management.
-- **Adaptive Light & Dark Studio Design** — Engineered with a Stitch-compatible [`DESIGN.md`](docs/DESIGN.md) token specification, OS-synced `color-scheme: light dark`, live theme preview (`System` / `Dark` / `Light`), native `<dialog>` modals, and zero build step.
+- **Adaptive Light & Dark Studio Design** — Engineered with a Stitch-compatible [`DESIGN.md`](docs/DESIGN.md) token specification, OS-synced `color-scheme: light dark`, live theme preview (`System` / `Dark` / `Light`), native `<dialog>` modals, keyboard shortcuts (`?`, `⌘K`, `⌘,`, `Esc`), and zero build step.
 - **Branded Launch Splash & 3-Step Setup Wizard** — Animated orbital broadcast-wave startup check and guided first-run onboarding configuring your library folder, container, resolution, and theme.
 
 ---
@@ -184,18 +199,19 @@ pytest tests/test_kinoflux.py -v
 ```text
 kinoflux/
 ├── kinoflux/
+│   ├── __init__.py              # App metadata & version (0.2.0)
 │   ├── __main__.py              # CLI entrypoint (--host, --port, --open, --desktop)
 │   ├── catalog.py               # AniList, TVMaze, optional TMDB & Open Cinema discovery
 │   ├── desktop.py               # Native pywebview launcher + OS file/player bridge
-│   ├── downloader.py            # URL classifier, M3U8 probe, SSE queue & FFmpeg DVR
-│   ├── iptv.py                  # iptv-org sync, M3U parser, favorites & SSRF-safe proxy
-│   ├── models.py                # Pydantic v2 schemas
+│   ├── downloader.py            # URL classifier, M3U8 probe, SSE queue, retry, converter & DVR
+│   ├── iptv.py                  # iptv-org sync, M3U parser/exporter, favorites-first & SSRF proxy
+│   ├── models.py                # Pydantic v2 schemas (watchlist, progress, stats, rename/convert)
 │   ├── providers.py             # Engine detection, Stremio addons & mpv/VLC/IINA launcher
 │   └── server.py                # FastAPI REST/SSE API & static studio host
 ├── web/
-│   ├── index.html               # Splash screen, 5 workspaces & native <dialog> modals
+│   ├── index.html               # Splash screen, 6 workspaces & native <dialog> modals
 │   ├── styles.css               # Adaptive light/dark design system (light-dark() tokens)
-│   ├── app.js                   # Zero-build frontend controller (hls.js + SSE + shortcuts)
+│   ├── app.js                   # Zero-build frontend controller (hls.js, SSE, resume, shortcuts)
 │   └── assets/                  # Bundled icon & bespoke 2:3 open-cinema poster artwork
 ├── docs/
 │   ├── DESIGN.md                # Stitch-compatible design system specification
@@ -203,15 +219,15 @@ kinoflux/
 ├── packaging/
 │   ├── generate_brand_assets.py # Generates PNG, multi-size ICO & Inno Setup BMP bitmaps
 │   ├── icons/                   # kinoflux.png, kinoflux.ico & source artwork
-│   ├── windows/kinoflux.iss     # Inno Setup 6 installer script & branded bitmaps
+│   ├── windows/                 # Inno Setup 6 script, version_info.txt & branded bitmaps
 │   ├── macos/build_dmg.sh       # macOS .dmg packager
 │   ├── linux/build_appimage.sh  # Linux AppImage / portable bundle packager
 │   └── kinoflux.spec            # PyInstaller spec bundling FFmpeg, yt-dlp & UI
 ├── .github/workflows/
-│   ├── release-app.yml          # CI matrix publishing Windows/macOS/Linux installers
+│   ├── release-app.yml          # CI matrix publishing Windows/Linux immediately + macOS attach
 │   └── tests.yml                # Automated pytest CI workflow
 ├── Dockerfile & docker-compose.yml
-└── tests/test_kinoflux.py       # 18 unit & API tests (100% passing)
+└── tests/test_kinoflux.py       # 25 unit & API tests (100% passing, real FFmpeg convert test)
 ```
 
 ---
