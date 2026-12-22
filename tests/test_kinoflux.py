@@ -305,3 +305,10 @@ def test_stremio_addon_crud(client: TestClient) -> None:
     del_res = client.delete("/api/addons/org.example.cinema")
     assert del_res.status_code == 200
     assert client.get("/api/addons").json() == []
+
+
+def test_desktop_smoke_test() -> None:
+    from kinoflux import desktop
+
+    assert desktop._run_smoke_test() == 0
+

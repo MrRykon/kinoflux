@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any, AsyncIterator
 
@@ -63,7 +64,7 @@ from kinoflux.providers import (
     resolve_ffmpeg_path,
 )
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 WEB_DIR = ROOT_DIR / "web"
 ICONS_DIR = ROOT_DIR / "packaging" / "icons"
 SETTINGS_FILE = Path.home() / ".kinoflux" / "settings.json"

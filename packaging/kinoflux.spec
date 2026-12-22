@@ -1,10 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec bundling Kinoflux desktop app + FFmpeg, yt-dlp, FastAPI, and web UI."""
+"""PyInstaller spec bundling Kinoflux desktop app + FFmpeg, yt-dlp, certifi, FastAPI, and web UI."""
 
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all, collect_data_files
+from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parent
 
@@ -26,11 +26,24 @@ hiddenimports = [
     "kinoflux.downloader",
     "kinoflux.models",
     "kinoflux.desktop",
+    "clr",
+    "webview.platforms.winforms",
+    "webview.platforms.edgechromium",
+    "_cffi_backend",
 ]
 
+# Bundle imageio-ffmpeg static FFmpeg executable so users need zero manual setup
 datas += collect_data_files("imageio_ffmpeg")
 
-for pkg in ("yt_dlp", "httpx", "webview"):
+# Core runtime packages (fail the build loudly if any required package fails to collect)
+for pkg in ("yt_dlp", "httpx", "certifi", "webview"):
+    p_datas, p_bins, p_hidden = collect_all(pkg)
+    datas += p_datas
+    binaries += p_bins
+    hiddenimports += p_hidden
+
+# Optional / platform-specific packages
+for pkg in ("yt_dlp_ejs", "pythonnet", "clr_loader"):
     try:
         p_datas, p_bins, p_hidden = collect_all(pkg)
         datas += p_datas
@@ -38,6 +51,8 @@ for pkg in ("yt_dlp", "httpx", "webview"):
         hiddenimports += p_hidden
     except Exception:
         pass
+
+hiddenimports += collect_submodules("kinoflux")
 
 icon_file = str(
     ROOT / "packaging" / "icons" / ("kinoflux.ico" if sys.platform == "win32" else "kinoflux.png")
@@ -52,11 +67,33 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter", "matplotlib", "numpy", "scipy", "pandas"],
+    excludes=["tkinter", "matplotlib", "numpy", "scipy", "pandas", "pytest", "IPython"],
     noarchive=False,
 )
 
+# Strip unused binaries/files that inflate bundle size or trigger heuristic AV scanners
+_BLOCKED_BUNDLE_SUBSTRINGS = (
+    "setuptools/cli",
+    "setuptools/gui",
+    "pywebview-android.jar",
+    "fastapi/.agents/",
+)
+
+
+def _keep_bundle_entry(entry) -> bool:
+    norm = str(entry[0]).replace("\\", "/").lower()
+    src = str(entry[1]).replace("\\", "/").lower() if len(entry) > 1 else ""
+    return not any(tok in norm or tok in src for tok in _BLOCKED_BUNDLE_SUBSTRINGS)
+
+
+a.datas = [e for e in a.datas if _keep_bundle_entry(e)]
+a.binaries = [e for e in a.binaries if _keep_bundle_entry(e)]
+
 pyz = PYZ(a.pure)
+
+exe_kwargs = {}
+if sys.platform == "win32":
+    exe_kwargs["version"] = str(ROOT / "packaging" / "windows" / "version_info.txt")
 
 exe = EXE(
     pyz,
@@ -67,10 +104,11 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     console=False,
     disable_windowed_traceback=False,
     icon=icon_file,
+    **exe_kwargs,
 )
 
 coll = COLLECT(
@@ -78,7 +116,7 @@ coll = COLLECT(
     a.binaries,
     a.datas,
     strip=False,
-    upx=True,
+    upx=False,
     upx_exclude=[],
     name="Kinoflux",
 )

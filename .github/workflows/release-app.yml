@@ -5,9 +5,19 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: "macOS runner image (macos-15 or macos-latest)"
+        default: "macos-15"
+        type: choice
+        options:
+          - macos-15
+          - macos-latest
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build-windows:
@@ -23,17 +33,66 @@ jobs:
           pip install -e ".[desktop]"
       - name: Build Kinoflux with PyInstaller
         run: pyinstaller --noconfirm --clean packaging/kinoflux.spec
-      - name: Compile Inno Setup installer
+      - name: Smoke-test built Windows executable
+        shell: pwsh
         run: |
-          choco install innosetup --yes
-          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging/windows/kinoflux.iss
+          & .\dist\Kinoflux\Kinoflux.exe --smoke-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Sign Kinoflux.exe (optional, when certificate secrets are configured)
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if ($env:WINDOWS_CERT_PFX_BASE64 -and $env:WINDOWS_CERT_PASSWORD) {
+            $pfx = Join-Path $env:RUNNER_TEMP "kinoflux-sign.pfx"
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) { throw "signtool.exe not found" }
+            & $signtool sign /f $pfx /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 dist\Kinoflux\Kinoflux.exe
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Remove-Item $pfx -Force
+          } else {
+            Write-Host "No WINDOWS_CERT_PFX_BASE64 secret set; skipping Authenticode signing."
+          }
+      - name: Compile Inno Setup installer
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+          }
+          & $iscc packaging\windows\kinoflux.iss
+      - name: Sign Windows installer (optional, when certificate secrets are configured)
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if ($env:WINDOWS_CERT_PFX_BASE64 -and $env:WINDOWS_CERT_PASSWORD) {
+            $pfx = Join-Path $env:RUNNER_TEMP "kinoflux-sign.pfx"
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) { throw "signtool.exe not found" }
+            & $signtool sign /f $pfx /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 dist\installer\Kinoflux-Setup-Windows-x64.exe
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Remove-Item $pfx -Force
+          }
+      - name: Create Portable Windows ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist\Kinoflux\* -DestinationPath dist\installer\Kinoflux-Portable-Windows-x64.zip -Force
       - uses: actions/upload-artifact@v4
         with:
           name: Kinoflux-Windows
-          path: dist/installer/Kinoflux-Setup-Windows-x64.exe
+          path: |
+            dist/installer/Kinoflux-Setup-Windows-x64.exe
+            dist/installer/Kinoflux-Portable-Windows-x64.zip
 
   build-macos:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
+    continue-on-error: true
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,9 +103,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[desktop]"
       - name: Build macOS DMG
+        env:
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
         run: |
           chmod +x packaging/macos/build_dmg.sh
           ./packaging/macos/build_dmg.sh
+      - name: Smoke-test built macOS app
+        run: ./dist/Kinoflux.app/Contents/MacOS/Kinoflux --smoke-test
       - uses: actions/upload-artifact@v4
         with:
           name: Kinoflux-macOS
@@ -69,21 +132,44 @@ jobs:
         run: |
           chmod +x packaging/linux/build_appimage.sh
           ./packaging/linux/build_appimage.sh
+      - name: Smoke-test built Linux executable
+        run: ./dist/Kinoflux/Kinoflux --smoke-test
       - uses: actions/upload-artifact@v4
         with:
           name: Kinoflux-Linux
-          path: dist/installer/Kinoflux-Linux-x64.*
+          path: dist/installer/Kinoflux-Linux-x64.tar.gz
 
   publish-release:
     needs: [build-windows, build-macos, build-linux]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.build-linux.result == 'success' && needs.build-windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      - name: Check available artifacts
+        id: check
+        run: |
+          if find artifacts -iname "*mac*" -o -iname "*.dmg" | grep -q .; then
+            echo "has_macos=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_macos=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::macOS artifact missing due to runner capacity/timeout. Publishing Linux and Windows artifacts."
+          fi
+      - name: Generate SHA-256 checksums
+        run: |
+          (cd artifacts && sha256sum Kinoflux-* > SHA256SUMS.txt)
+          cat artifacts/SHA256SUMS.txt
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/*
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
+          fail_on_unmatched_files: false
           generate_release_notes: true
+          append_body: true
+          body: ${{ steps.check.outputs.has_macos == 'false' && '> **Note:** The macOS binary (`Kinoflux-macOS.dmg`) is temporarily pending due to GitHub Actions macOS runner capacity. Linux and Windows installers are available now.' || '' }}

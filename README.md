@@ -26,11 +26,15 @@ No Python install. No terminal wrestling. No hunting down `FFmpeg`. **Every inst
 
 | Platform | Installer | Bundled Prerequisites |
 | :--- | :--- | :--- |
-| **Windows (x64)** | [Kinoflux-Setup-Windows-x64.exe](https://github.com/MrRykon/kinoflux/releases/latest) | Python runtime, `yt-dlp`, `FFmpeg`, `FastAPI`, `pywebview`, Desktop shortcut |
-| **macOS** | [Kinoflux-macOS.dmg](https://github.com/MrRykon/kinoflux/releases/latest) | Python runtime, `yt-dlp`, `FFmpeg`, `FastAPI`, `.app` bundle |
-| **Linux (x64)** | [Kinoflux-Linux-x64](https://github.com/MrRykon/kinoflux/releases/latest) | Python runtime, `yt-dlp`, `FFmpeg`, `FastAPI`, `.desktop` entry |
+| **Windows (x64 Installer)** | [Kinoflux-Setup-Windows-x64.exe](https://github.com/MrRykon/kinoflux/releases/latest/download/Kinoflux-Setup-Windows-x64.exe) | Python runtime, `yt-dlp`, `FFmpeg`, `certifi`, `FastAPI`, `pywebview`, Desktop shortcut |
+| **Windows (x64 Portable ZIP)** | [Kinoflux-Portable-Windows-x64.zip](https://github.com/MrRykon/kinoflux/releases/latest/download/Kinoflux-Portable-Windows-x64.zip) | No installer needed — unzip anywhere & run `Kinoflux.exe` (fewer SmartScreen prompts) |
+| **macOS** | [Kinoflux-macOS.dmg](https://github.com/MrRykon/kinoflux/releases/latest/download/Kinoflux-macOS.dmg) | Python runtime, `yt-dlp`, `FFmpeg`, `certifi`, `FastAPI`, ad-hoc signed `.app` bundle |
+| **Linux (x64)** | [Kinoflux-Linux-x64.tar.gz](https://github.com/MrRykon/kinoflux/releases/latest/download/Kinoflux-Linux-x64.tar.gz) | Python runtime, `yt-dlp`, `FFmpeg`, `certifi`, `FastAPI`, `.desktop` entry & `install.sh` |
+| **SHA-256 Checksums** | [SHA256SUMS.txt](https://github.com/MrRykon/kinoflux/releases/latest/download/SHA256SUMS.txt) | Official build checksums + GitHub Build Provenance Attestation |
 
-> Push a version tag (`git tag v0.1.0 && git push origin v0.1.0`) or manually trigger the **Release Desktop App** GitHub Action to build all three installers automatically in CI.
+> [Browse all releases & release notes](https://github.com/MrRykon/kinoflux/releases/latest) · Push a version tag (`git tag v0.1.0 && git push origin v0.1.0`) or manually trigger the **Release Desktop App** GitHub Action to build, smoke-test, attest, and publish all installers automatically in CI.
+>
+> **Note:** Unsigned builds may prompt **More info → Run anyway** on Windows SmartScreen or **Open Anyway** in macOS Privacy & Security. On Linux, extract the tarball and run `./Kinoflux/install.sh` for zero-sudo desktop menu integration.
 
 ---
 
