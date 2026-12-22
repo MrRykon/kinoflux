@@ -13,6 +13,14 @@ on:
         options:
           - macos-15
           - macos-latest
+      publish_run_id:
+        description: "Optional existing workflow run ID to publish Windows/Linux artifacts from (skips rebuilds)"
+        default: ""
+        type: string
+      release_tag:
+        description: "Existing git tag to publish when publish_run_id is set (e.g. v0.1.0)"
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -21,6 +29,7 @@ permissions:
 
 jobs:
   build-windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.publish_run_id == ''
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -90,6 +99,7 @@ jobs:
             dist/installer/Kinoflux-Portable-Windows-x64.zip
 
   build-macos:
+    if: github.event_name != 'workflow_dispatch' || inputs.publish_run_id == ''
     runs-on: ${{ inputs.macos_runner || 'macos-15' }}
     continue-on-error: true
     timeout-minutes: 25
@@ -116,6 +126,7 @@ jobs:
           path: dist/installer/Kinoflux-macOS.dmg
 
   build-linux:
+    if: github.event_name != 'workflow_dispatch' || inputs.publish_run_id == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -140,23 +151,20 @@ jobs:
           path: dist/installer/Kinoflux-Linux-x64.tar.gz
 
   publish-release:
-    needs: [build-windows, build-macos, build-linux]
-    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.build-linux.result == 'success' && needs.build-windows.result == 'success'
+    needs: [build-windows, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build-linux.result == 'success' && needs.build-windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
         with:
+          name: Kinoflux-Windows
           path: artifacts
-          merge-multiple: true
-      - name: Check available artifacts
-        id: check
-        run: |
-          if find artifacts -iname "*mac*" -o -iname "*.dmg" | grep -q .; then
-            echo "has_macos=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_macos=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::macOS artifact missing due to runner capacity/timeout. Publishing Linux and Windows artifacts."
-          fi
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Kinoflux-Linux
+          path: artifacts
       - name: Generate SHA-256 checksums
         run: |
           (cd artifacts && sha256sum Kinoflux-* > SHA256SUMS.txt)
@@ -169,7 +177,131 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
           generate_release_notes: true
           append_body: true
-          body: ${{ steps.check.outputs.has_macos == 'false' && '> **Note:** The macOS binary (`Kinoflux-macOS.dmg`) is temporarily pending due to GitHub Actions macOS runner capacity. Linux and Windows installers are available now.' || '' }}
+          body: |
+            > **Note:** The macOS binary (`Kinoflux-macOS.dmg`) is attached automatically once the macOS runner job completes.
+
+  attach-macos:
+    needs: [publish-release, build-macos]
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.build-macos.result == 'success' && needs.publish-release.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Download macOS artifact
+        id: download_macos
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: Kinoflux-macOS
+          path: artifacts
+      - name: Check macOS artifact availability
+        id: check_macos
+        run: |
+          if [ -f artifacts/Kinoflux-macOS.dmg ]; then
+            echo "has_macos=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_macos=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Kinoflux-macOS.dmg not found (build-macos may have timed out or failed under continue-on-error). Skipping macOS attach."
+          fi
+      - name: Attest macOS build provenance
+        if: steps.check_macos.outputs.has_macos == 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/Kinoflux-macOS.dmg
+      - name: Update SHA-256 checksums with macOS DMG
+        if: steps.check_macos.outputs.has_macos == 'true'
+        run: |
+          gh release download "$RELEASE_TAG" \
+            --repo "${{ github.repository }}" \
+            --pattern SHA256SUMS.txt \
+            --dir artifacts \
+            --clobber
+          grep -v 'Kinoflux-macOS\.dmg$' artifacts/SHA256SUMS.txt > artifacts/SHA256SUMS.tmp || true
+          (cd artifacts && sha256sum Kinoflux-macOS.dmg) >> artifacts/SHA256SUMS.tmp
+          mv artifacts/SHA256SUMS.tmp artifacts/SHA256SUMS.txt
+          cat artifacts/SHA256SUMS.txt
+      - name: Upload macOS DMG and updated checksums
+        if: steps.check_macos.outputs.has_macos == 'true'
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            artifacts/Kinoflux-macOS.dmg \
+            artifacts/SHA256SUMS.txt \
+            --repo "${{ github.repository }}" \
+            --clobber
+      - name: Remove pending macOS note from release body
+        if: steps.check_macos.outputs.has_macos == 'true'
+        run: |
+          gh release view "$RELEASE_TAG" \
+            --repo "${{ github.repository }}" \
+            --json body -q '.body' > /tmp/release-body.md
+          grep -v 'Kinoflux-macOS.dmg.*is attached automatically once the macOS runner job completes' /tmp/release-body.md > /tmp/release-body-clean.md || true
+          gh release edit "$RELEASE_TAG" \
+            --repo "${{ github.repository }}" \
+            --notes-file /tmp/release-body-clean.md
+          rm -f /tmp/release-body.md /tmp/release-body-clean.md
+
+  publish-existing-run:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_run_id != '' && inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download Windows artifact from run
+        uses: actions/download-artifact@v4
+        with:
+          name: Kinoflux-Windows
+          path: artifacts
+          run-id: ${{ inputs.publish_run_id }}
+          github-token: ${{ github.token }}
+      - name: Download Linux artifact from run
+        uses: actions/download-artifact@v4
+        with:
+          name: Kinoflux-Linux
+          path: artifacts
+          run-id: ${{ inputs.publish_run_id }}
+          github-token: ${{ github.token }}
+      - name: Generate SHA-256 checksums
+        run: |
+          (cd artifacts && sha256sum Kinoflux-* > SHA256SUMS.txt)
+          cat artifacts/SHA256SUMS.txt
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/*
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          name: Kinoflux ${{ inputs.release_tag }}
+          files: artifacts/*
+          fail_on_unmatched_files: true
+          make_latest: "true"
+          body: |
+            ## Kinoflux ${{ inputs.release_tag }}
+
+            Desktop release built and smoke-tested from GitHub Actions run [#${{ inputs.publish_run_id }}](https://github.com/${{ github.repository }}/actions/runs/${{ inputs.publish_run_id }}).
+
+            ### Downloads
+
+            | Platform | File | Notes |
+            | --- | --- | --- |
+            | Windows (x64 Installer) | `Kinoflux-Setup-Windows-x64.exe` | Inno Setup desktop installer |
+            | Windows (x64 Portable) | `Kinoflux-Portable-Windows-x64.zip` | Extract and run `Kinoflux.exe` |
+            | Linux (x64 Archive) | `Kinoflux-Linux-x64.tar.gz` | Extract and run `./Kinoflux/Kinoflux` |
+            | Checksums | `SHA256SUMS.txt` | SHA-256 verification hashes |
+
+            > **Note:** The macOS binary (`Kinoflux-macOS.dmg`) is temporarily pending while the GitHub Actions macOS runner job completes. It will be attached to this release (along with an updated `SHA256SUMS.txt`) if `build-macos` finishes.
+
+            ### Verify Checksums
+
+            ```bash
+            sha256sum -c SHA256SUMS.txt
+            ```
+
